@@ -1,4 +1,3 @@
-
 <template>
   <teleport to="#app">
     <oxd-dialog

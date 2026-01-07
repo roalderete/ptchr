@@ -1,4 +1,3 @@
-
 <template>
   <oxd-input-field
     type="autocomplete"

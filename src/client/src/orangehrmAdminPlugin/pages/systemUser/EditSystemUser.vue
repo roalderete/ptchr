@@ -1,4 +1,4 @@
-<!--
+﻿<!--
 /**
  * OrangeHRM is a comprehensive Human Resource Management (HRM) System that captures
  * all the essential functionalities required for any enterprise.
@@ -68,6 +68,38 @@
             </oxd-grid-item>
 
             <oxd-grid-item>
+              <oxd-input-group :label="$t('Register Face')">
+                <div>
+                  <img
+                    v-if="user.faceImage"
+                    :src="`data:image/png;base64,${user.faceImage}`"
+                    style="
+                      max-width: 200px;
+                      border-radius: 4px;
+                      margin-bottom: 10px;
+                    "
+                  />
+
+                  <div
+                    v-else-if="faceCaptureOpened"
+                    style="color: #666; margin-bottom: 8px"
+                  >
+                    {{
+                      $t('No Image Registered') ||
+                      'No Image Registered — Please capture or cancel.'
+                    }}
+                  </div>
+                  <oxd-button
+                    type="button"
+                    :label="$t('REGISTER')"
+                    @click="openFaceCapture"
+                    style="display: block"
+                  />
+                </div>
+              </oxd-input-group>
+            </oxd-grid-item>
+
+            <oxd-grid-item>
               <oxd-input-field
                 v-model="user.changePassword"
                 type="checkbox"
@@ -100,6 +132,7 @@
           <submit-button />
         </oxd-form-actions>
       </oxd-form>
+      <face-capture-modal ref="faceCapture" />
     </div>
   </div>
 </template>
@@ -109,6 +142,7 @@ import {APIService} from '@/core/util/services/api.service';
 import {navigate} from '@ohrm/core/util/helper/navigation';
 import EmployeeAutocomplete from '@/core/components/inputs/EmployeeAutocomplete';
 import PasswordInput from '@/core/components/inputs/PasswordInput';
+import FaceCaptureModal from '@/core/components/FaceCaptureModal';
 import {
   required,
   validSelection,
@@ -126,12 +160,14 @@ const userModel = {
   changePassword: false,
   password: '',
   passwordConfirm: '',
+  faceImage: null,
 };
 
 export default {
   components: {
     'employee-autocomplete': EmployeeAutocomplete,
     'password-input': PasswordInput,
+    'face-capture-modal': FaceCaptureModal,
   },
   props: {
     systemUserId: {
@@ -159,6 +195,7 @@ export default {
     return {
       isLoading: false,
       user: {...userModel},
+      faceCaptureOpened: false,
       rules: {
         username: [
           required,
@@ -189,6 +226,7 @@ export default {
         const {data} = response.data;
         this.user.id = data.id;
         this.user.username = data.userName;
+        this.user.faceImage = data.faceImage ?? null;
         this.user.role = this.userRoles.find(
           (item) => item.id === data.userRole.id,
         );
@@ -213,6 +251,15 @@ export default {
       navigate('/admin/viewSystemUsers');
     },
     onSave() {
+      // If user opened face capture but didn't confirm (no faceImage), block save and ask to confirm or cancel
+      if (this.faceCaptureOpened && !this.user.faceImage) {
+        this.$toast.error(
+          this.$t('admin.error_no_face') ||
+            'Please capture the face image or cancel face registration before saving.',
+        );
+        return;
+      }
+
       this.isLoading = true;
       this.http
         .update(this.systemUserId, {
@@ -222,6 +269,7 @@ export default {
           userRoleId: this.user.role?.id,
           empNumber: this.user.employee?.id,
           changePassword: this.user.changePassword,
+          faceImage: this.user.faceImage ?? null,
         })
         .then(() => {
           return this.$toast.updateSuccess();
@@ -252,6 +300,18 @@ export default {
           resolve(true);
         }
       });
+    },
+    async openFaceCapture() {
+      this.faceCaptureOpened = true;
+      try {
+        const base64 = await this.$refs.faceCapture.open();
+        this.user.faceImage = base64;
+        // user confirmed image, clear the opened flag
+        this.faceCaptureOpened = false;
+      } catch (err) {
+        // cancelled
+        this.faceCaptureOpened = false;
+      }
     },
   },
 };

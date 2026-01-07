@@ -1,4 +1,4 @@
-<!--
+﻿<!--
 /**
  * OrangeHRM is a comprehensive Human Resource Management (HRM) System that captures
  * all the essential functionalities required for any enterprise.
@@ -109,6 +109,8 @@
       />
     </oxd-form-actions>
   </oxd-form>
+
+  <face-capture-modal ref="faceCapture" />
 </template>
 
 <script>
@@ -132,6 +134,7 @@ import {APIService} from '@ohrm/core/util/services/api.service';
 import useDateFormat from '@/core/util/composable/useDateFormat';
 import {reloadPage, navigate} from '@/core/util/helper/navigation';
 import TimezoneDropdown from '@/orangehrmAttendancePlugin/components/TimezoneDropdown.vue';
+import FaceCaptureModal from '@/core/components/FaceCaptureModal';
 
 const attendanceRecordModal = {
   date: null,
@@ -145,7 +148,9 @@ export default {
   name: 'RecordAttendance',
   components: {
     'timezone-dropdown': TimezoneDropdown,
+    'face-capture-modal': FaceCaptureModal,
   },
+
   props: {
     isEditable: {
       type: Boolean,
@@ -266,10 +271,18 @@ export default {
       });
   },
   methods: {
-    onSave() {
+    async onSave() {
       this.isLoading = true;
 
       const timezone = guessTimezone();
+
+      // run face recognition before saving
+      const recognized = await this.openFaceRecognition();
+      if (!recognized) {
+        this.isLoading = false;
+        // show toast handled by openFaceRecognition
+        return;
+      }
 
       this.http
         .request({
@@ -293,8 +306,12 @@ export default {
                 date: this.date,
               })
             : reloadPage();
+        })
+        .finally(() => {
+          this.isLoading = false;
         });
     },
+
     setCurrentDateTime() {
       return new Promise((resolve, reject) => {
         this.http
@@ -350,6 +367,40 @@ export default {
               : resolve(this.$t('attendance.overlapping_records_found'));
           });
       });
+    },
+    async openFaceRecognition() {
+      try {
+        // open modal and auto-use when user presses "Capture" so recognition happens immediately
+        const base64 = await this.$refs.faceCapture.open({
+          autoUseOnCapture: true,
+        });
+        const res = await this.http.request({
+          method: 'POST',
+          url: '/api/v2/attendance/recognize',
+          data: {
+            faceImage: base64,
+          },
+        });
+        const {data} = res.data;
+        if (data.reason === 'not_registered') {
+          this.$toast.error(
+            this.$t('attendance.face_not_registered') ||
+              'No face registered for your account. Please register via Admin.',
+          );
+          return false;
+        }
+        if (data.matched === true) {
+          return true;
+        }
+        this.$toast.error(
+          this.$t('attendance.face_not_recognized') ||
+            'Face not recognized. Please try again.',
+        );
+        return false;
+      } catch (err) {
+        // cancelled or failed
+        return false;
+      }
     },
   },
 };

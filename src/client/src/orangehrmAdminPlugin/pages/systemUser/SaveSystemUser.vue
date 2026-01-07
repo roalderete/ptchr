@@ -1,4 +1,4 @@
-<!--
+﻿<!--
 /**
  * OrangeHRM is a comprehensive Human Resource Management (HRM) System that captures
  * all the essential functionalities required for any enterprise.
@@ -66,6 +66,28 @@
                 autocomplete="off"
               />
             </oxd-grid-item>
+
+            <oxd-grid-item>
+              <oxd-input-group :label="$t('Register Face')">
+                <div>
+                  <img
+                    v-if="user.faceImage"
+                    :src="`data:image/png;base64,${user.faceImage}`"
+                    style="
+                      max-width: 200px;
+                      border-radius: 4px;
+                      margin-bottom: 10px;
+                    "
+                  />
+                  <oxd-button
+                    type="button"
+                    :label="$t('REGISTER')"
+                    @click="openFaceCapture"
+                    style="display: block; margin-bottom: 10px"
+                  />
+                </div>
+              </oxd-input-group>
+            </oxd-grid-item>
           </oxd-grid>
         </oxd-form-row>
 
@@ -87,6 +109,7 @@
           <submit-button />
         </oxd-form-actions>
       </oxd-form>
+      <face-capture-modal ref="faceCapture" />
     </div>
   </div>
 </template>
@@ -96,6 +119,7 @@ import {APIService} from '@/core/util/services/api.service';
 import {navigate} from '@ohrm/core/util/helper/navigation';
 import EmployeeAutocomplete from '@/core/components/inputs/EmployeeAutocomplete';
 import PasswordInput from '@/core/components/inputs/PasswordInput';
+import FaceCaptureModal from '@/core/components/FaceCaptureModal';
 import {
   required,
   validSelection,
@@ -111,12 +135,14 @@ const userModel = {
   status: null,
   password: '',
   passwordConfirm: '',
+  faceImage: null,
 };
 
 export default {
   components: {
     'employee-autocomplete': EmployeeAutocomplete,
     'password-input': PasswordInput,
+    'face-capture-modal': FaceCaptureModal,
   },
 
   props: {
@@ -141,6 +167,7 @@ export default {
     return {
       isLoading: false,
       user: {...userModel},
+      faceCaptureOpened: false,
       rules: {
         username: [
           required,
@@ -168,15 +195,24 @@ export default {
     onCancel() {
       navigate('/admin/viewSystemUsers');
     },
-    onSave() {
+    async onSave() {
+      if (this.faceCaptureOpened && !this.user.faceImage) {
+        this.$toast.error(
+          this.$t('admin.error_no_face') ||
+            'Please capture the face image or cancel face registration before saving.',
+        );
+        return;
+      }
+
       this.isLoading = true;
-      this.http
+      await this.http
         .create({
           username: this.user.username.trim(),
           password: this.user.password,
           status: this.user.status && this.user.status.id === 1,
           userRoleId: this.user.role?.id,
           empNumber: this.user.employee?.id,
+          faceImage: this.user.faceImage ?? null,
         })
         .then(() => {
           return this.$toast.saveSuccess();
@@ -185,6 +221,18 @@ export default {
           // go back
           this.onCancel();
         });
+    },
+
+    async openFaceCapture() {
+      this.faceCaptureOpened = true;
+      try {
+        const base64 = await this.$refs.faceCapture.open();
+        this.user.faceImage = base64;
+        this.faceCaptureOpened = false;
+      } catch (err) {
+        // cancelled or error
+        this.faceCaptureOpened = false;
+      }
     },
     validateUserName(user) {
       return new Promise((resolve) => {

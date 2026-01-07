@@ -1,4 +1,3 @@
-
 <template>
   <oxd-button
     class="orangehrm-left-space"

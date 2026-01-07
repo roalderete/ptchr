@@ -53,6 +53,7 @@ class UserAPI extends Endpoint implements CrudEndpoint
     public const PARAMETER_EMPLOYEE_NUMBER = 'empNumber';
     public const PARAMETER_STATUS = 'status';
     public const PARAMETER_CHANGE_PASSWORD = 'changePassword';
+    public const PARAMETER_FACE_IMAGE = 'faceImage';
 
     public const FILTER_USERNAME = 'username';
     public const FILTER_USER_ROLE_ID = 'userRoleId';
@@ -294,6 +295,12 @@ class UserAPI extends Endpoint implements CrudEndpoint
             $password = $this->getRequestParams()->getString(RequestParams::PARAM_TYPE_BODY, self::PARAMETER_PASSWORD);
             $user->getDecorator()->setNonHashedPassword($password);
         }
+
+        // optional face image - base64 PNG string
+        $faceImage = $this->getRequestParams()->getStringOrNull(RequestParams::PARAM_TYPE_BODY, self::PARAMETER_FACE_IMAGE);
+        if (!is_null($faceImage)) {
+            $user->setFaceImage($faceImage);
+        }
     }
 
     /**
@@ -336,6 +343,18 @@ class UserAPI extends Endpoint implements CrudEndpoint
             new ParamRule(
                 CommonParams::PARAMETER_EMP_NUMBER,
                 new Rule(Rules::IN_ACCESSIBLE_EMP_NUMBERS)
+            ),
+            // optional face image - base64 PNG string (nullable string)
+            $this->getValidationDecorator()->notRequiredParamRule(
+                new ParamRule(
+                    self::PARAMETER_FACE_IMAGE,
+                    new Rule(
+                        Rules::NULLABLE,
+                        [
+                            new Rule(Rules::STRING_TYPE)
+                        ]
+                    )
+                )
             ),
             new ParamRule(
                 self::PARAMETER_STATUS,

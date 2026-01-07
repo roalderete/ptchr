@@ -44,6 +44,14 @@ apiv2_attendance_employee_attendance_records:
   defaults:
     _api: OrangeHRM\Attendance\Api\EmployeeAttendanceRecordAPI
 
+apiv2_attendance_recognize:
+  path: /api/v2/attendance/recognize
+  controller: OrangeHRM\Core\Controller\Rest\V2\GenericRestController::handle
+  methods: [ POST ]
+  defaults:
+    id: 0
+    _api: OrangeHRM\Attendance\Api\RecognizeFaceAPI
+
 apiv2_attendance_employee_attendance_record_summary:
   path: /api/v2/attendance/employees/summary
   controller: OrangeHRM\Core\Controller\Rest\V2\GenericRestController::handle

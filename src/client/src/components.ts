@@ -1,4 +1,3 @@
-
 import {App} from 'vue';
 import SubmitButton from '@ohrm/components/buttons/SubmitButton.vue';
 import TableHeader from '@ohrm/components/table/TableHeader.vue';

@@ -75,6 +75,7 @@ class UserModel implements Normalizable
                 ['getUserRole', 'getId'],
                 ['getUserRole', 'getName'],
                 ['getUserRole', 'getDisplayName'],
+                'faceImage',
             ]
         );
         $this->setAttributeNames(
@@ -92,6 +93,7 @@ class UserModel implements Normalizable
                 ['userRole', 'id'],
                 ['userRole', 'name'],
                 ['userRole', 'displayName'],
+                'faceImage',
             ]
         );
     }

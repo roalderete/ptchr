@@ -47,16 +47,55 @@ abstract class AbstractComposite extends AbstractRule
     {
         $ruleClasses = [];
         foreach ($this->rules as $rule) {
-            $params = $rule->getRuleConstructorParams();
-            if (!is_array($params)) {
-                $params = [];
-            }
-            $ruleClasses[] = (new ReflectionClass($rule->getRuleClass()))->newInstanceArgs($params);
+            // instantiate the rule and resolve any inner Rule objects recursively
+            $ruleClasses[] = $this->instantiateRuleRecursively($rule);
         }
         $compositeRuleClass = $this->getRuleClass();
         /** @var AbstractComposite $paramValidatorRule */
         $paramValidatorRule = new $compositeRuleClass(...$ruleClasses);
         return $paramValidatorRule->validate($input);
+    }
+
+    /**
+     * Recursively instantiate an OrangeHRM Rule into the corresponding Respect Validatable instance
+     *
+     * @param Rule $rule
+     * @return object
+     * @throws ReflectionException
+     */
+    private function instantiateRuleRecursively(Rule $rule): object
+    {
+        $params = $rule->getRuleConstructorParams();
+        if (!is_array($params)) {
+            $params = [];
+        }
+
+        $targetClass = $rule->getRuleClass();
+
+        $resolvedParams = [];
+
+        // If the target class is one of our composite wrapper classes, its constructor
+        // expects OrangeHRM Rule objects (not instantiated Respect rules). In that case
+        // we should pass the Rule objects directly so the composite can handle them.
+        if (is_subclass_of($targetClass, AbstractComposite::class)) {
+            foreach ($params as $param) {
+                // keep Rule objects as-is
+                $resolvedParams[] = $param;
+            }
+
+            return (new ReflectionClass($targetClass))->newInstanceArgs($resolvedParams);
+        }
+
+        // Otherwise target is a Respect rule: instantiate nested OrangeHRM Rule params into Respect instances
+        foreach ($params as $param) {
+            if ($param instanceof Rule) {
+                $resolvedParams[] = $this->instantiateRuleRecursively($param);
+            } else {
+                $resolvedParams[] = $param;
+            }
+        }
+
+        return (new ReflectionClass($targetClass))->newInstanceArgs($resolvedParams);
     }
 
     /**

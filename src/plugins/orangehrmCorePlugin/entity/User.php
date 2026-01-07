@@ -100,6 +100,13 @@ class User
     private ?int $createdBy = null;
 
     /**
+     * @var string|null
+     *
+     * @ORM\Column(name="face_image", type="text", nullable=true)
+     */
+    private ?string $faceImage = null;
+
+    /**
      * @var Employee|null
      * @ORM\ManyToOne(targetEntity="OrangeHRM\Entity\Employee", inversedBy="users")
      * @ORM\JoinColumn(name="emp_number", referencedColumnName="emp_number")
@@ -270,6 +277,22 @@ class User
     public function setCreatedBy(?int $createdBy): void
     {
         $this->createdBy = $createdBy;
+    }
+
+    /**
+     * @return string|null
+     */
+    public function getFaceImage(): ?string
+    {
+        return $this->faceImage;
+    }
+
+    /**
+     * @param string|null $faceImage
+     */
+    public function setFaceImage(?string $faceImage): void
+    {
+        $this->faceImage = $faceImage;
     }
 
     /**

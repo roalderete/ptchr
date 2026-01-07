@@ -1,4 +1,3 @@
-
 import {createApp} from 'vue';
 import components from './components';
 import pages from './pages';
